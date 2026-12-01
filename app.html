@@ -3504,23 +3504,27 @@ var _metaWriteChain=Promise.resolve();
 // It is CLONED + FROZEN here so "immutable" is enforced (the caller can't mutate it after passing, and a retry can't be perturbed), it
 // lives only for this invocation and its retries, is NEVER serialized to storage, and — being a call parameter, not a global — cannot
 // be consumed or inherited by an overlapping writeMeta(). A no-op recompute passes an empty/absent set, so it leaves nothing.
-function writeMeta(repairMarks){
+function writeMeta(repairMarks,pairDelete){
   var rm=null;if(repairMarks){rm={};for(var k in repairMarks){if(repairMarks.hasOwnProperty(k))rm[k]=repairMarks[k];}try{Object.freeze(rm);}catch(e){}}
-  var run=function(){return _writeMetaImpl(rm);};
+  var run=function(){return _writeMetaImpl(rm,pairDelete);};
   var p=_metaWriteChain.then(run,run);            // start only after the previous write settles (success OR failure)
   _metaWriteChain=p.then(function(){},function(){}); // keep the chain alive past a rejection
   return p;
 }
-async function _writeMetaImpl(_rm){
+async function _writeMetaImpl(_rm,pairDelete){
   if(_schemaLocked){metaSaveFailed();return false;} // this build is older than the Nest on disk — refuse to write and clobber it
   var remote=_metaBase;
-  try{var g=await vgetU(META_SHEET+"!A2");var raw=(g.values&&g.values[0]&&g.values[0][0])||"";remote=normMeta(raw?JSON.parse(raw):{});}catch(e){remote=_clone(state.meta);}
+  try{var g=await vgetU(META_SHEET+"!A2");var raw=(g.values&&g.values[0]&&g.values[0][0])||"";remote=normMeta(raw?JSON.parse(raw):{});}
+  catch(e){if(pairDelete){metaSaveFailed();return false;}remote=_clone(state.meta);}
   if((Number(remote.schemaVersion)||0)>CURRENT_SCHEMA_VERSION){schemaTooNew({from:remote.schemaVersion});return false;} // another device upgraded the Nest mid-session — stop before overwriting a newer schema
   var merged;try{merged=_buildMergedMeta(remote,_rm);}catch(e){merged=_clone(state.meta);} // building the merge shouldn't fail; if it does, fall back to persisting current intent
   // Sheets has no compare-and-swap here. Read back the Meta cell to confirm the core fields and the intended snapshots.
   // If a concurrent write displaced our result, re-merge against what is stored now and retry within the same bound.
   var MAXR=3;
   for(var attempt=0;attempt<MAXR;attempt++){
+    // The queued mirror deletion is explicit intent even if the local map already lacks this pair.
+    // Apply it after every re-merge so only a readback with the pair absent can confirm.
+    if(pairDelete&&merged[pairDelete.key])delete merged[pairDelete.key][pairDelete.id];
     var payload=JSON.stringify(merged);
     try{
       await vBatchUpdate([{range:META_SHEET+"!A2",values:[[payload]]}]); // may throw
@@ -4868,7 +4872,7 @@ function mirrorPairGet(sid){try{return (sid&&state.meta&&state.meta.mirrorPairs&
 // sync must await this and keep the operation PENDING if it fails — clearing the mirror-pending marker before the pair is stored
 // would orphan a far mirror a later delete can't find. (A fire-and-forget caller still works; the write still happens.)
 async function mirrorPairSet(sid,rec){try{if(!sid)return false;if(!state.meta)state.meta={};if(!state.meta.mirrorPairs)state.meta.mirrorPairs={};state.meta.mirrorPairs[sid]=rec;return (typeof writeMeta==="function")?((await writeMeta())===true):true;}catch(e){return false;}}
-async function mirrorPairClear(sid){try{if(sid&&state.meta&&state.meta.mirrorPairs&&state.meta.mirrorPairs[sid]){delete state.meta.mirrorPairs[sid];return (typeof writeMeta==="function")?((await writeMeta())===true):true;}return true;}catch(e){return false;}}
+async function mirrorPairClear(sid){return sid?writeMeta(null,{key:"mirrorPairs",id:sid}):false;}
 // Resolve the mirror target for a source row: an existing PAIR wins (survives unlink), else the category's CURRENT link (new mirror).
 function _mirrorCfg(srcRow){var sid=(typeof rowTxnId==="function")?rowTxnId(srcRow):"";var p=sid?mirrorPairGet(sid):null;
   if(p&&p.budgetId&&p.contributor)return {budgetId:(""+p.budgetId),budgetName:(""+(p.budgetName||"")),contributor:(""+p.contributor)};
@@ -4907,7 +4911,14 @@ function mirrorPendingSet(m){try{localStorage.setItem(_mirrorPendKey(),JSON.stri
 function mirrorMarkPending(sid,rec){var m=mirrorPendingGet();m[sid]=rec;mirrorPendingSet(m);}
 function mirrorClearPending(sid){var m=mirrorPendingGet();if(m[sid]!=null){delete m[sid];mirrorPendingSet(m);}}
 function _mirrorSnap(r){var a=[];for(var i=0;i<11;i++)a.push(r?r[i]:undefined);return a;} // 11-col copy for durable replay
-function _mirrorConfirmed(action,sid,rows){var n=0;(rows||[]).forEach(function(r){if(isDepositRow(r)&&rowMirrorOf(r)===sid)n++;});return (action==="delete")?(n===0):(n===1);}
+function _mirrorConfirmed(action,sid,rows,expected,isMirrorType){
+  var matching=(rows||[]).filter(function(r){return isMirrorType(r)&&rowMirrorOf(r)===sid;});
+  if(action==="delete")return matching.length===0;
+  if(matching.length!==1||!expected)return false;
+  var row=matching[0],date=serialToISO(expected.date),amount=row[6];
+  // Sheets returns date serials with UNFORMATTED_VALUE and may return text for older rows.
+  return !!date&&serialToISO(row[2])===date&&amount!=null&&(""+amount).trim()!==""&&Number.isFinite(Number(amount))&&r2(Number(amount))===expected.amount;
+}
 // ---- I/O seam: production reads/writes the TARGET budget's ledger (cols A:K, K=mirrorOf) via ssBaseFor. Overridable in tests. ----
 async function mirrorEnsureCols(budgetId,minRows){try{var meta=await api(ssBaseFor(budgetId)+"?fields=sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))");var sh=(meta.sheets||[]).filter(function(s){return s.properties&&s.properties.title===LEDGER;})[0];if(!sh)return;var gp=sh.properties.gridProperties||{};var needCol=(gp.columnCount||0)<11,needRow=(minRows&&(gp.rowCount||0)<minRows);if(needCol||needRow){await api(ssBaseFor(budgetId)+":batchUpdate",{method:"POST",retry:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({requests:[{updateSheetProperties:{properties:{sheetId:sh.properties.sheetId,gridProperties:{columnCount:Math.max(gp.columnCount||0,11),rowCount:Math.max(gp.rowCount||0,minRows||0)}},fields:"gridProperties(rowCount,columnCount)"}}]})});}}catch(e){}} // ensure the target ledger has BOTH the mirrorOf column (K) and enough rows for a deterministic explicit-range write
 async function mirrorReadTargetRows(budgetId){var g=await api(ssBaseFor(budgetId)+"/values/"+encodeURIComponent("'"+LEDGER+"'!A2:K")+"?valueRenderOption=UNFORMATTED_VALUE",{retry:true});return (g&&g.values)||[];}
@@ -4930,18 +4941,20 @@ async function mirrorApplyOp(budgetId,plan){
 }
 // The executor: SOURCE-FIRST (only runs with a committed source id), plan against a FRESH target read every time (so a retry after
 // a lost response converges to one), apply, then VERIFY the end-state before clearing pending. Never throws into the caller.
-async function mirrorSync(action,srcRow){
+async function mirrorSync(action,srcRow,deleteTarget){
   try{
-    var cfg=_mirrorCfg(srcRow);if(!cfg)return {op:"none",reason:"unlinked"};       // pair record (survives unlink) OR the category's current link
+    var cfg=(action==="delete"&&deleteTarget)||_mirrorCfg(srcRow);if(!cfg)return {op:"none",reason:"unlinked"};       // pair record (survives unlink) OR the category's current link
     if(typeof isExpenseRow==="function"&&!isExpenseRow(srcRow))return {op:"none",reason:"not-expense"};
     if(rowMirrorOf(srcRow))return {op:"none",reason:"is-mirror"};                 // LINK-NO-LOOP
     var sid=rowTxnId(srcRow);if(!sid)return {op:"none",reason:"no-src-id"};        // LINK-SOURCE-FIRST: no target mirror without a committed source id
-    mirrorMarkPending(sid,{action:action,srcId:sid,budgetId:cfg.budgetId,row:_mirrorSnap(srcRow),at:Date.now()}); // durable BEFORE any target write
+    var pending={action:action,srcId:sid,budgetId:cfg.budgetId,row:_mirrorSnap(srcRow),at:Date.now()};
+    if(action==="delete"){pending.sourceBudgetId=sheetId;pending.deleteTarget=cfg;} // keep the destination through an unlink and a failed pair save
+    mirrorMarkPending(sid,pending); // durable BEFORE any target write
     var targetRows=await mirrorReadTargetRows(cfg.budgetId);
     var plan=mirrorPlan(action,srcRow,targetRows,cfg);
     if(plan.op!=="none")await mirrorApplyOp(cfg.budgetId,plan);
     var after=await mirrorReadTargetRows(cfg.budgetId);                            // VERIFY before clearing pending
-    if(_mirrorConfirmed(action,sid,after)){
+    if(_mirrorConfirmed(action,sid,after,plan.deposit,isDepositRow)){
       var pok=true;                                                              // persist the lifecycle PAIR (awaited, confirmed) BEFORE clearing pending
       if(action==="delete")pok=await mirrorPairClear(sid); else if(plan.op==="add"||plan.op==="update")pok=await mirrorPairSet(sid,{budgetId:cfg.budgetId,budgetName:cfg.budgetName,contributor:cfg.contributor});
       if(pok!==false){mirrorClearPending(sid);return {op:plan.op,confirmed:true};} // only now is the mirror fully durable
@@ -4953,7 +4966,8 @@ async function mirrorSync(action,srcRow){
 // Retry every pending mirror; re-runs the same idempotent sync, so a landed-but-lost write reconciles to exactly one.
 async function mirrorReconcile(){var m=mirrorPendingGet(),keys=Object.keys(m),done=0;
   for(var i=0;i<keys.length;i++){var rec=m[keys[i]];if(!rec||!rec.row||!rec.action)continue;
-    try{var r=await mirrorSync(rec.action,rec.row);if(r&&r.confirmed)done++;}catch(e){}}
+    if(rec.sourceBudgetId&&rec.sourceBudgetId!==sheetId)continue;
+    try{var r=await mirrorSync(rec.action,rec.row,rec.sourceBudgetId?rec.deleteTarget:null);if(r&&r.confirmed)done++;}catch(e){}}
   return done;}
 // PURE dispatch for a source EDIT (LINK-LIFECYCLE): what should happen to the mirror when an edited expense's mirror is decided?
 // An established PAIR keeps FOLLOWING edits even after its category is UNLINKED — as long as the expense stays in that category
@@ -5032,8 +5046,7 @@ function rmirrorClearPending(sid){var m=rmirrorPendingGet();if(m[sid]!=null){del
 // find and follow its far mirror even after the far category is unlinked (the pair survives, like the forward mirrorPairs).
 function rmirrorPairGet(sid){try{return (sid&&state.meta&&state.meta.rmirrorPairs&&state.meta.rmirrorPairs[sid])||null;}catch(e){return null;}}
 async function rmirrorPairSet(sid,rec){try{if(!sid)return false;if(!state.meta)state.meta={};if(!state.meta.rmirrorPairs)state.meta.rmirrorPairs={};state.meta.rmirrorPairs[sid]=rec;return (typeof writeMeta==="function")?((await writeMeta())===true):true;}catch(e){return false;}}
-async function rmirrorPairClear(sid){try{if(sid&&state.meta&&state.meta.rmirrorPairs&&state.meta.rmirrorPairs[sid]){delete state.meta.rmirrorPairs[sid];return (typeof writeMeta==="function")?((await writeMeta())===true):true;}return true;}catch(e){return false;}}
-function _rmirrorConfirmed(action,sid,rows){var n=0;(rows||[]).forEach(function(r){if(isExpenseRow(r)&&rowMirrorOf(r)===sid)n++;});return (action==="delete")?(n===0):(n===1);}
+async function rmirrorPairClear(sid){return sid?writeMeta(null,{key:"rmirrorPairs",id:sid}):false;}
 async function reverseMirrorApplyOp(budgetId,plan){
   if(plan.op==="add"){var e=plan.expense,id=_txnId(),row=[e.year,e.month,e.date,e.payee,e.category,"",e.amount,e.desc,"N",id,e.mirrorOf];
     var rn=plan.nextRow||2;await mirrorEnsureCols(budgetId,rn); // deterministic A:K write (same reasoning as the forward executor: an append can drop cols J/K on a narrow table)
@@ -5068,7 +5081,7 @@ async function reverseMirrorSync(action,depRow,target){
     var plan=reverseMirrorPlan(action,depRow,targetRows,target,(typeof budgetName!=="undefined"?budgetName:""));
     if(plan.op!=="none")await reverseMirrorApplyOp(target.budgetId,plan);
     var after=await mirrorReadTargetRows(target.budgetId);                                   // VERIFY before clearing pending
-    if(_rmirrorConfirmed(action,sid,after)){
+    if(_mirrorConfirmed(action,sid,after,plan.expense,isExpenseRow)){
       var pok=true;                                                              // persist the lifecycle PAIR (awaited, confirmed) BEFORE clearing pending
       if(action==="delete")pok=await rmirrorPairClear(sid);else if(plan.op==="add"||plan.op==="update")pok=await rmirrorPairSet(sid,{budgetId:target.budgetId,budgetName:target.budgetName,category:target.category,contributor:target.contributor});
       if(pok!==false){rmirrorClearPending(sid);return {op:plan.op,confirmed:true};} // only now is the reverse mirror fully durable
