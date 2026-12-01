@@ -5,16 +5,18 @@ const APP=path.join(__dirname,'app.html');
 const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.writeHead(200,{'Content-Type':'text/html'});r.end(fs.readFileSync(APP,'utf8'));return;}r.writeHead(200,{'Content-Type':'text/plain'});r.end("");});
 (async()=>{
   await new Promise(r=>server.listen(0,r));const port=server.address().port;
-  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+  const b=await chromium.launch({executablePath:process.env.NW_CHROMIUM||'/opt/pw-browsers/chromium'});
   const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push('PAGEERR: '+e.message));
   await page.addInitScript(()=>{window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken:()=>{}}),revoke:(t,c)=>c&&c()},id:{disableAutoSelect:()=>{}}},picker:{}};window.gapi={load:(_,o)=>o&&o.callback&&o.callback()};});
   await page.route('**/*',r=>{const u=r.request().url();if(u.includes('127.0.0.1'))return r.continue();return r.fulfill({status:200,contentType:'application/json',body:'{}'});});
-  await page.clock.install({time:new Date('2026-11-15T12:00:00Z')}); // pin to November so the two-year December average ($650) is deterministic (a current December would otherwise fold into it)
-  await page.goto('http://127.0.0.1:'+port+'/app.html',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>typeof wrenAnalyze==='function'&&typeof anCatByMonth==='function',{timeout:8000});
+  async function loadAt(date){
+    await page.clock.setFixedTime(date);
+    await page.goto('http://127.0.0.1:'+port+'/app.html',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof wrenAnalyze==='function'&&typeof anCatByMonth==='function',null,{timeout:8000});
+  }
   const out=[];const ck=(n,ok,d)=>out.push({n,ok,d:d||''});
 
-  const wrenFixture=()=>{
+  const analyze=()=>{
     var Y=curYear(),M=curMonth();
     window.catRoll=()=>"none";window.catCfg=()=>null;window.catBills=()=>[];
     window.acctTrend=(k,n)=>({chg:-200});
@@ -67,10 +69,12 @@ const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.write
     state.cons=[{name:'Job',annual:15000,bud12:Array(12).fill(15000/12)}];o.deficit=A('will we run out of savings?');
     return o;
   };
-  const res=await page.evaluate(wrenFixture);
-  // December case: under a December clock the current year's December total ($895.99) folds into the average of the three seeded Decembers → $732.00.
-  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
-  const resDec=await page.evaluate(wrenFixture);
+
+  // September seeds two past Decembers. December also seeds spending in the current month.
+  await loadAt(new Date(2026,8,15,12));
+  const res=await page.evaluate(analyze);
+  await loadAt(new Date(2026,11,1,12));
+  const december=await page.evaluate(analyze);
 
   ck('year-end forecast projects annual spending', /trending toward/.test(res.forecast)&&/for the year/.test(res.forecast), JSON.stringify(res.forecast));
   ck('cash-flow: sustainable plan with a cushion', /sustainable/.test(res.cashflow)&&/cushion/.test(res.cashflow), JSON.stringify(res.cashflow));
@@ -87,7 +91,7 @@ const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.write
   ck('realistic budget baseline for Food', /normally spend about/.test(res.realistic)&&/Food/.test(res.realistic), JSON.stringify(res.realistic));
   ck('most-ever on Food ($700 in December)', /\$700\.00/.test(res.mostEver)&&/December/.test(res.mostEver), JSON.stringify(res.mostEver));
   ck('normally-spend-in-December baseline ($650)', /December/.test(res.december)&&/\$650\.00/.test(res.december), JSON.stringify(res.december));
-  ck('normally-spend-in-December folds the current December under a December clock ($732)', /December/.test(resDec.december)&&/\$732\.00/.test(resDec.december), JSON.stringify(resDec.december));
+  ck('December baseline includes the current December ($732)', /December/.test(december.december)&&/\$732\.00/.test(december.december), JSON.stringify(december.december));
   ck('average monthly leftover', /average month you keep/.test(res.leftover), JSON.stringify(res.leftover));
   ck('categories with room most months (Gas)', /Gas/.test(res.roomCats), JSON.stringify(res.roomCats));
   ck('consistently-over categories (Food)', /Food/.test(res.underestimate), JSON.stringify(res.underestimate));

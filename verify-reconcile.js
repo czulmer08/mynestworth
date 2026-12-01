@@ -5,7 +5,7 @@ const APP=path.join(__dirname,'app.html');
 const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.writeHead(200,{'Content-Type':'text/html'});r.end(fs.readFileSync(APP,'utf8'));return;}r.writeHead(200,{'Content-Type':'text/plain'});r.end("");});
 (async()=>{
   await new Promise(r=>server.listen(0,r));const port=server.address().port;
-  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+  const b=await chromium.launch({executablePath:process.env.NW_CHROMIUM||'/opt/pw-browsers/chromium'});
   const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push('PAGEERR: '+e.message));
   await page.addInitScript(()=>{window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken:()=>{}}),revoke:(t,c)=>c&&c()},id:{disableAutoSelect:()=>{}}},picker:{}};window.gapi={load:(_,o)=>o&&o.callback&&o.callback()};});
   await page.route('**/*',r=>{const u=r.request().url();if(u.includes('127.0.0.1'))return r.continue();return r.fulfill({status:200,contentType:'application/json',body:'{}'});});
@@ -15,11 +15,11 @@ const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.write
 
   const res=await page.evaluate(async()=>{
     window.sheetId='TEST';var appended=[];window.vappend=async function(range,vals){appended.push(vals[0]);return {};};
-    var Y=curYear(),M=curMonth();
-    var marker={op:'debtpay',goal:'Car Fund',debt:'Auto Loan',applied:1500,cat:'Car Fund',date:Y+'-'+(M<10?'0':'')+M+'-15'};
+    var Y=curYear(),M=curMonth(),month=String(M).padStart(2,'0');
+    var marker={op:'debtpay',goal:'Car Fund',debt:'Auto Loan',applied:1500,cat:'Car Fund',date:Y+'-'+month+'-15'};
 
     // CASE 1 — interrupted: balances changed, the withdrawal is NOT in the ledger yet → reconcile completes it
-    state.rows=[[Y,M,Y+'-'+(M<10?'0':'')+M+'-01','Me','Deposit','Job',5000,'','N']]; // no Car Fund withdrawal present
+    state.rows=[[Y,M,Y+'-'+month+'-01','Me','Deposit','Job',5000,'','N']]; // no Car Fund withdrawal present
     lsSet(_pendKey(),JSON.stringify(marker));appended=[];
     await reconcilePending();
     var repaired=appended.length===1&&appended[0][5]==='Car Fund'&&Math.abs((Number(appended[0][6])||0)+1500)<0.01;
@@ -27,7 +27,7 @@ const server=http.createServer((q,r)=>{if(q.url.startsWith("/app.html")){r.write
     var pushedToRows=state.rows.some(function(r){return (""+r[5]).toLowerCase()==='car fund'&&Math.abs((Number(r[6])||0)+1500)<0.01;});
 
     // CASE 2 — already completed: the withdrawal IS in the ledger → reconcile just clears the marker, no second append
-    state.rows=[[Y,M,Y+'-'+(M<10?'0':'')+M+'-01','Me','Deposit','Job',5000,'','N'],[Y,M,Y+'-'+(M<10?'0':'')+M+'-15','','Car Fund','Car Fund',-1500,'Applied to Auto Loan','']];
+    state.rows=[[Y,M,Y+'-'+month+'-01','Me','Deposit','Job',5000,'','N'],[Y,M,Y+'-'+month+'-15','','Car Fund','Car Fund',-1500,'Applied to Auto Loan','']];
     lsSet(_pendKey(),JSON.stringify(marker));appended=[];
     await reconcilePending();
     var noDouble=appended.length===0&&!lsGet(_pendKey());
