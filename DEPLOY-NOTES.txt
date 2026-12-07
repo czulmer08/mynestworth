@@ -1,9 +1,9 @@
-NestBest v0.68.99 / build 20260915.1
+NestBest v0.68.135 / build 20261201.1
 PUBLIC DEPLOY PAYLOAD
 
 UPLOAD / REPLACE:
 1. app.html
-   SHA-256: dd60a7012317ff63ca4e4273c41ac4744511de44e2aec3dab5b0d1a79403d522
+   SHA-256: b4f11d683c09bd24a63286940bb032afdde2927217fd7dbfd79db474e0a88346
 2. nestbest-template.xlsx
    SHA-256: 73ae971d0df80afe3101dff7deb357bff21523a7c653eeeff5b8bda196cb259d
 
@@ -12,22 +12,30 @@ KEEP IN REPO — DO NOT DELETE:
 - all existing Wren/image/PWA assets
 
 CURRENT PUBLIC app.html BEFORE THIS DEPLOY:
-Git blob SHA: 301f8b9b6a33b461a5ee6c3f802afa919fb67e04
-CSP app-block hash: sha256-K5b+SWM7UG9zhRm6c/qjhKoadg7hR2DMHGWHJn7OlTc=
+Git blob SHA: 01b6b81ed9e792d3f65efd3583e064bae05389f3
 
 NEW SHIPPING app.html:
-VERSION: 0.68.99
-BUILD: 20260915.1
-CSP app-block hash: sha256-kD33lpgKMZvBu1N5zoZf5M3qSVqNNT4Md5mhrNo2m54=
+VERSION: 0.68.135
+BUILD: 20261201.1
+Git blob SHA: 151234e15928d80c37cc1b11bc26ffd41954e962
+CSP script-src sha256 hashes (both present in the served file):
+  loader block : sha256-bqgCQ4bYB0uWoFyi036rVdbrDcEfahmRxFdGFTUwiyw=
+  app block    : sha256-cK6KWaCAnyhYyJ/QvukqTjSBWPbBIvJWw2wM1wHrNwg=
+
+Independent verification: the shipping app.html is byte-identical to the
+verified production artifact (github-audit/app.production.html), SHA-256
+b4f11d683c09bd24a63286940bb032afdde2927217fd7dbfd79db474e0a88346, reproduced
+from the readable source by the Terser 5.51.2 build.
 
 AFTER UPLOAD, TEST:
-- site boots normally
-- Settings shows 0.68.99 / 20260915.1
-- existing OWNED NestWorth budget opens and renames to NestBest Budget
-- legacy NestWorth folder renames in place to NestBest if no NestBest folder exists
-- Read me branding refreshes
-- brand-new NestBest budget creates successfully (proves nestbest-template.xlsx is served)
-- shared/non-owned budget opens but is NOT renamed
+- site boots normally at mynestbest.com
+- Settings shows 0.68.135 / 20261201.1
+- hard-refresh once to clear the previous service-worker cache
+  (sw.js CACHE = nestbest-assets-v14 precaches app.html)
+- existing OWNED budget opens
+- brand-new budget creates successfully (proves nestbest-template.xlsx is served)
+- shared / non-owned budget opens but is not modified
+- Envelope Lending Phase 1 preview renders (read-only)
 - Google sign-in + Picker still work
 
 Do not remove nestworth-template.xlsx yet.
