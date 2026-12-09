@@ -1,41 +1,26 @@
-NestBest v0.68.135 / build 20261201.1
-PUBLIC DEPLOY PAYLOAD
+NestBest v0.68.136 / build 20261209.1
+PUBLIC DEPLOY PAYLOAD  (czulmer08/mynestworth — the repo mynestbest.com serves)
 
-UPLOAD / REPLACE:
-1. app.html
-   SHA-256: b4f11d683c09bd24a63286940bb032afdde2927217fd7dbfd79db474e0a88346
-2. nestbest-template.xlsx
-   SHA-256: 73ae971d0df80afe3101dff7deb357bff21523a7c653eeeff5b8bda196cb259d
+SERVED FILE
+  app.html   ← the MINIFIED production artifact (not the readable dev source)
+  SHA-256: 471a02137cfc20e95fc85706ad0eea3968819967cf82fd06a36683e9b39e2021
+  VERSION: 0.68.136   BUILD: 20261209.1
+  CSP script-src sha256 (both present in the served file):
+    loader block : sha256-bqgCQ4bYB0uWoFyi036rVdbrDcEfahmRxFdGFTUwiyw=
+    app block    : sha256-FRUyYOMF2wTwPI4ZtboQYxygMUdYgRIOloBt0cJLt+M=
 
-KEEP IN REPO — DO NOT DELETE:
-- nestworth-template.xlsx (legacy compatibility alias for cached/installed older app versions)
-- all existing Wren/image/PWA assets
+KEEP IN REPO — DO NOT DELETE
+  nestbest-template.xlsx, nestworth-template.xlsx (legacy alias for cached/installed older apps),
+  all existing Wren / image / PWA assets.
 
-CURRENT PUBLIC app.html BEFORE THIS DEPLOY:
-Git blob SHA: 01b6b81ed9e792d3f65efd3583e064bae05389f3
+DELETE FROM REPO (stale)
+  app.production.html at the repo ROOT — a stale 0.68.100 orphan. Nothing links, caches, or serves it;
+  the real production artifact is served as app.html. (This is the long-pending provenance cleanup.)
 
-NEW SHIPPING app.html:
-VERSION: 0.68.135
-BUILD: 20261201.1
-Git blob SHA: 151234e15928d80c37cc1b11bc26ffd41954e962
-CSP script-src sha256 hashes (both present in the served file):
-  loader block : sha256-bqgCQ4bYB0uWoFyi036rVdbrDcEfahmRxFdGFTUwiyw=
-  app block    : sha256-cK6KWaCAnyhYyJ/QvukqTjSBWPbBIvJWw2wM1wHrNwg=
-
-Independent verification: the shipping app.html is byte-identical to the
-verified production artifact (github-audit/app.production.html), SHA-256
-b4f11d683c09bd24a63286940bb032afdde2927217fd7dbfd79db474e0a88346, reproduced
-from the readable source by the Terser 5.51.2 build.
-
-AFTER UPLOAD, TEST:
-- site boots normally at mynestbest.com
-- Settings shows 0.68.135 / 20261201.1
-- hard-refresh once to clear the previous service-worker cache
-  (sw.js CACHE = nestbest-assets-v14 precaches app.html)
-- existing OWNED budget opens
-- brand-new budget creates successfully (proves nestbest-template.xlsx is served)
-- shared / non-owned budget opens but is not modified
-- Envelope Lending Phase 1 preview renders (read-only)
-- Google sign-in + Picker still work
-
-Do not remove nestworth-template.xlsx yet.
+AFTER UPLOAD, TEST
+  - site boots at mynestbest.com
+  - Settings shows 0.68.136 / 20261209.1
+  - hard-refresh once to clear the previous service-worker cache
+  - existing budget opens; a brand-new budget creates (proves the template is served)
+  - Google sign-in + Picker work
+  - Envelope Lending Phase 1 preview names the first missing budget input when a loan is unable to verify
