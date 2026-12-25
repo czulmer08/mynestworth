@@ -1,6 +1,6 @@
 /* NestBest service worker — makes the app work offline and caches Wren's images.
    Bump CACHE (…-vN) whenever you replace an image file so the new art is picked up. */
-const CACHE = 'nestbest-assets-v15';
+const CACHE = 'nestbest-assets-v16';
 const PRECACHE = [
   'app.html', 'protected-cutover.js', 'apple-touch-icon.png',
   'icon-192.png','icon-512.png','icon-maskable-512.png','favicon-32.png','favicon-16.png',
