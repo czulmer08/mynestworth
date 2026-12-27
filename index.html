@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="NestBest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#2E7D5B">
+<meta name="referrer" content="no-referrer">
 
 <!-- Social share preview -->
 <meta property="og:type" content="website">
@@ -138,18 +139,18 @@
     <p class="tag">Your budget, your savings, and your net worth — quietly in your pocket.</p>
   </div>
   <div class="cta-wrap">
-    <a class="cta" href="app.html">
+    <a class="cta" href="https://nestbest-production-api-612550537413.us-east1.run.app/app.html" rel="noreferrer">
       Open NestBest
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </a>
     <div class="cta-note">Free · nothing to install · works right in your browser</div>
-    <div class="cta-note"><a href="https://nestbest-production-api-612550537413.us-east1.run.app/" rel="noreferrer" style="color:var(--green-deep);font-weight:600">Protected budget sign-in</a></div>
+    <div class="cta-note">Sign in with the Google account already granted access to your budget. <a class="plainlink" href="#getting-started">New here? Start here.</a></div>
   </div>
 
   <div class="card">
     <p class="eyebrow">What it is</p>
     <h2 class="disp">Money planning that understands real life.</h2>
-    <p style="margin:0;color:var(--ink-2)">Your spending, your paychecks, your savings goals, your cash flow and your net worth, working together in one private place, instead of scattered across five different apps. Log what you spend in a couple of taps, plan around your <b>actual</b> paydays, save toward what matters, and see where your year is headed. No spreadsheets to wrestle, nothing to download. NestBest builds you a private space and quietly does the math for you.</p>
+    <p style="margin:0;color:var(--ink-2)">Your spending, your paychecks, your savings goals, your cash flow and your net worth, working together in one private place, instead of scattered across five different apps. Log what you spend in a couple of taps, plan around your <b>actual</b> paydays, save toward what matters, and see where your year is headed. No spreadsheets to wrestle, nothing to download. NestBest gives you a private view of your registered budget and quietly does the math for you.</p>
   </div>
   <div class="card">
     <p class="eyebrow">What makes it different</p>
@@ -189,20 +190,20 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
     <div>
       <h3>Your financial life doesn't live on our servers.</h3>
-      <p>NestBest creates your budget inside your <b>own</b> Google Drive and connects to it straight from your browser, using a single limited Google permission. There's no NestBest database holding your household's numbers, and no advertising profile built on your spending. Only you can see your budget, not the person who shared the app, not anyone else. <a class="plainlink" href="privacy.html" style="font-weight:600">Read the privacy policy</a>.</p>
+      <p>Your registered budget stays in your Google Drive. NestBest uses Google sign-in and a protected connection so only authorized people can access a budget. There’s no separate NestBest database holding your household’s numbers, and no advertising profile built on your spending. <a class="plainlink" href="privacy.html" style="font-weight:600">Read the privacy policy</a>.</p>
     </div>
   </div>
-  <div class="card">
+  <div class="card" id="getting-started">
     <p class="eyebrow">Getting started</p>
-    <h2 class="disp">Three taps and you're in.</h2>
+    <h2 class="disp">Get started with NestBest.</h2>
     <ol class="steps">
-      <li><div><b>Tap “Open NestBest” above.</b> <span class="sub">Or open the link someone sent you, then <b>sign in with Google</b> and approve the one permission NestBest asks for.</span></div></li>
-      <li><div><b>NestBest builds your budget.</b> <span class="sub">It sets up a private budget just for you automatically, then a quick setup helps you add your spending categories and income. Takes a few seconds, and you can change anything later.</span></div></li>
+      <li><div><b>Tap “Open NestBest” above.</b> <span class="sub">Open the protected app and <b>sign in with Google</b> using the account that has access to your budget.</span></div></li>
+      <li><div><b>Choose your budget.</b> <span class="sub">Select an authorized personal or household budget. If you’re new or don’t see your budget, its owner needs to arrange access first. New budget registration is not yet self-service.</span></div></li>
       <li><div><b>Add it to your home screen.</b> <span class="sub">On iPhone (Safari): the Share button ▸ Add to Home Screen ▸ Add. On Android (Chrome): menu ⋮ ▸ Add to Home screen. Now it opens in one tap, like a real app.</span></div></li>
     </ol>
   </div>
-  <p class="mini"><b>Personal and family?</b> Once you’re in, open <b>Settings &#9656; Your budgets &#9656; New budget</b> to create a shared household budget, then use <b>Settings &#9656; Share this budget</b> to invite your family. A name pill appears at the top to switch between them, and everyone still keeps their own private one.</p>
-  <p class="mini">Want to snap photos of receipts? It's optional. In the app, open <b>Settings ▸ Receipt scanning</b> and paste a free key. Skip it if you'd rather just type.</p>
+  <p class="mini"><b>Personal and family?</b> Use the budget selector to switch between budgets you’ve been granted access to. Personal and household budgets have separate access.</p>
+  <p class="mini">Start by reviewing your income and spending plan, then record expenses and reconcile your account balances.</p>
   <footer>
     <p class="who"><a class="mail" href="about.html">How it works</a> &nbsp;·&nbsp; <a class="mail" href="privacy.html">Privacy</a> &nbsp;·&nbsp; <a class="mail" href="terms.html">Terms</a></p>
     <p class="who">Questions or feedback? Email <a class="mail" href="mailto:ulmer.holland.consulting@gmail.com">Dr. Candice Z. Ulmer Holland, Ph.D.</a></p>
@@ -213,8 +214,8 @@
 <!-- When opened from the Home Screen icon, go straight into the app -->
 <script>
 (function(){
-  // Forward any query (e.g. ?join from a family invite link) through to the app.
-  var APP = "app.html" + (location.search || "");
+  // Open the protected app without transferring query parameters to another origin.
+  var APP = "https://nestbest-production-api-612550537413.us-east1.run.app/app.html";
   try{var _cta=document.querySelector('.cta[href]');if(_cta)_cta.setAttribute('href',APP);}catch(e){}
 
   var standalone = (window.navigator.standalone === true) ||
